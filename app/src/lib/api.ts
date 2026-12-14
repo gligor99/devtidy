@@ -1,5 +1,5 @@
 import { Channel } from '@tauri-apps/api/core'
-import { commands, type ScanEvent } from '@/bindings'
+import { type CleanEvent, commands, type ScanEvent } from '@/bindings'
 
 type Result<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E }
 
@@ -17,7 +17,11 @@ export function scan(onEvent: (event: ScanEvent) => void) {
 }
 
 export const planClean = (ids: string[]) => unwrap(commands.planClean(ids))
-export const clean = (ids: string[]) => unwrap(commands.clean(ids))
+export function clean(ids: string[], onEvent: (event: CleanEvent) => void = () => {}) {
+  const channel = new Channel<CleanEvent>()
+  channel.onmessage = onEvent
+  return unwrap(commands.clean(ids, channel))
+}
 export const getHistory = (limit: number) => unwrap(commands.getHistory(limit))
 export const getRules = () => commands.getRules()
 export const getDisk = () => commands.getDisk()

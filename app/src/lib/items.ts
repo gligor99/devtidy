@@ -84,7 +84,7 @@ export function toggleSelection(selected: ReadonlySet<string>, item: Item, items
 
 /** Every present safe item, the CLI's `--safe`. */
 export function selectAllSafe(items: Item[]): Set<string> {
-  return new Set(items.filter((i) => isPresent(i) && i.rule.safety === 'safe').map((i) => i.rule.id))
+  return new Set(items.filter((i) => isPresent(i) && i.rule.safety === 'safe' && reclaimable(i) > 0).map((i) => i.rule.id))
 }
 
 export function describeCleanup(rule: Rule): string {

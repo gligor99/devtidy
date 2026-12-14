@@ -92,7 +92,7 @@ export default function App() {
                 <Button variant="ghost" size="sm" onClick={() => setSelected(selectAllSafe(items))}>
                   Select all safe
                 </Button>
-                <Button disabled={selected.size === 0 || scan.scanning} onClick={() => setCleaning(true)}>
+                <Button disabled={selectedBytes === 0 || scan.scanning} onClick={() => setCleaning(true)}>
                   {selected.size === 0 ? 'Clean selected' : `Clean ${selected.size} · ${formatBytes(selectedBytes)}`}
                 </Button>
               </footer>

@@ -304,12 +304,30 @@ impl Report {
 /// Executes a plan. `volume` is any path on the volume being cleaned and is
 /// used to measure the space actually freed.
 pub fn execute(plan: &Plan, volume: &Path, sys: &dyn System) -> Report {
+    execute_with(plan, volume, sys, |_| {})
+}
+
+/// Progress of [`execute_with`], reported as each action starts and ends.
+#[derive(Debug, Clone)]
+pub enum Progress<'a> {
+    Started { action: &'a Action },
+    Finished { result: &'a ActionResult },
+}
+
+/// Like [`execute`], calling `on_progress` before and after each action.
+pub fn execute_with(
+    plan: &Plan,
+    volume: &Path,
+    sys: &dyn System,
+    mut on_progress: impl FnMut(Progress<'_>),
+) -> Report {
     let before = sys.available_space(volume);
     let mut trashed = 0;
     let results = plan
         .actions
         .iter()
         .map(|action| {
+            on_progress(Progress::Started { action });
             let outcome = if action.blocked_by.is_empty() {
                 match run_action(action, sys) {
                     Ok(()) => Outcome::Done,
@@ -323,12 +341,14 @@ pub fn execute(plan: &Plan, volume: &Path, sys: &dyn System) -> Report {
             if outcome == Outcome::Done && action.method == Method::Trash {
                 trashed += action.estimated;
             }
-            ActionResult {
+            let result = ActionResult {
                 rule_id: action.rule_id.clone(),
                 method: action.method.clone(),
                 estimated: action.estimated,
                 outcome,
-            }
+            };
+            on_progress(Progress::Finished { result: &result });
+            result
         })
         .collect();
     let freed = before

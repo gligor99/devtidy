@@ -11,7 +11,7 @@ export const commands = {
 	/**  What cleaning these rules would do right now. Changes nothing. */
 	planClean: (ids: string[]) => typedError<Plan, string>(__TAURI_INVOKE("plan_clean", { ids })),
 	/**  Re-plans from a fresh scan and executes. The frontend only chooses ids. */
-	clean: (ids: string[]) => typedError<Report_Serialize, string>(__TAURI_INVOKE("clean", { ids })),
+	clean: (ids: string[], onEvent: Channel<CleanEvent>) => typedError<Report_Serialize, string>(__TAURI_INVOKE("clean", { ids, onEvent })),
 	getHistory: (limit: number) => typedError<CleanupRecord_Serialize[], string>(__TAURI_INVOKE("get_history", { limit })),
 };
 
@@ -36,6 +36,10 @@ export type ActionResult = {
 	estimated: number,
 	outcome: Outcome,
 };
+
+export type CleanEvent = 
+/**  The re-planned actions, in the order they will run. */
+{ type: "planned"; rule_ids: string[] } | { type: "started"; rule_id: string } | { type: "finished"; result: ActionResult };
 
 export type Cleanup = Cleanup_Serialize | Cleanup_Deserialize;
 

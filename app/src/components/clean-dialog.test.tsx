@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Plan, Report_Serialize as Report } from '@/bindings'
+import type { CleanEvent, Plan, Report_Serialize as Report } from '@/bindings'
 import * as api from '@/lib/api'
 import { CleanDialog } from './clean-dialog'
 
@@ -18,8 +18,10 @@ const action = (id: string, safety: Plan['actions'][number]['safety'], blocked: 
   blocked_by: blocked,
 })
 
+const done = { rule_id: 'gradle.caches', method: { kind: 'delete' as const }, estimated: 2e9, outcome: { result: 'done' as const } }
+
 const report: Report = {
-  results: [{ rule_id: 'gradle.caches', method: { kind: 'delete' }, estimated: 2e9, outcome: { result: 'done' } }],
+  results: [done],
   freed: 1_900_000_000,
   trashed: 0,
 }
@@ -48,7 +50,9 @@ it('shows the plan and only cleans after confirmation', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Clean 2.0 GB' }))
 
   expect(await screen.findByText(/Freed/)).toHaveTextContent('Freed 1.9 GB (measured on disk).')
-  expect(api.clean).toHaveBeenCalledWith(['gradle.caches'])
+  expect(api.clean).toHaveBeenCalledWith(['gradle.caches'], expect.any(Function))
+  expect(screen.getByLabelText('Done')).toBeInTheDocument()
+  expect(screen.getByText('Removed')).toBeInTheDocument()
   expect(onCleaned).toHaveBeenCalledWith(report)
 })
 
@@ -71,4 +75,42 @@ it('cannot clean when everything is blocked by a running app', async () => {
 
   expect(await screen.findByText('Skipped: quit Xcode first')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Clean/ })).toBeDisabled()
+})
+
+it('shows each item as it is cleaned', async () => {
+  vi.mocked(api.planClean).mockResolvedValue({
+    actions: [action('gradle.caches', 'safe'), action('npm.cache', 'safe'), action('yarn.cache', 'safe')],
+    skipped: [],
+  })
+  let emit: (e: CleanEvent) => void = () => {}
+  let finish: (r: Report) => void = () => {}
+  vi.mocked(api.clean).mockImplementation((_ids, onEvent) => {
+    emit = onEvent ?? emit
+    return new Promise((resolve) => (finish = resolve))
+  })
+  renderDialog(['gradle.caches', 'npm.cache', 'yarn.cache'])
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Clean 6.0 GB' }))
+  act(() => {
+    emit({ type: 'planned', rule_ids: ['gradle.caches', 'npm.cache'] })
+    emit({ type: 'started', rule_id: 'gradle.caches' })
+  })
+  expect(screen.getByText('Deleting…')).toBeInTheDocument()
+  expect(screen.getByText('Cleaning gradle.caches name…')).toBeInTheDocument()
+  expect(screen.getByText('Skipped: nothing left to clean')).toBeInTheDocument()
+  expect(screen.getByText('0 of 2 · 0 B')).toBeInTheDocument()
+
+  act(() => {
+    emit({ type: 'finished', result: done })
+    emit({ type: 'started', rule_id: 'npm.cache' })
+  })
+  expect(screen.getByText('1 of 2 · 2.0 GB')).toBeInTheDocument()
+
+  const failed = { rule_id: 'npm.cache', method: { kind: 'delete' as const }, estimated: 2e9, outcome: { result: 'failed' as const, error: 'permission denied' } }
+  act(() => emit({ type: 'finished', result: failed }))
+  await act(async () => finish({ results: [done, failed], freed: 2e9, trashed: 0 }))
+
+  expect(await screen.findByText('Cleanup finished')).toBeInTheDocument()
+  expect(screen.getByText('permission denied')).toBeInTheDocument()
+  expect(screen.getByText('1 item could not be removed. See below.')).toBeInTheDocument()
 })

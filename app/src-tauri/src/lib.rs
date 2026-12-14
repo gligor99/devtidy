@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use devtidy_core::clean::{self, Plan, Report, Selection};
+use devtidy_core::clean::{self, ActionResult, Plan, Progress, Report, Selection};
 use devtidy_core::disk::{self, DiskSpace};
 use devtidy_core::scan::scan_rule;
 use devtidy_core::{Finding, Platform, RealSystem, Rule, ScanContext};
@@ -34,6 +34,21 @@ type Shared<'a> = State<'a, Arc<AppState>>;
 pub enum ScanEvent {
     Started { total: u32 },
     Finding { finding: Finding },
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum CleanEvent {
+    /// The re-planned actions, in the order they will run.
+    Planned {
+        rule_ids: Vec<String>,
+    },
+    Started {
+        rule_id: String,
+    },
+    Finished {
+        result: ActionResult,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -139,11 +154,27 @@ async fn plan_clean(state: Shared<'_>, ids: Vec<String>) -> Result<Plan, String>
 /// Re-plans from a fresh scan and executes. The frontend only chooses ids.
 #[tauri::command]
 #[specta::specta]
-async fn clean(state: Shared<'_>, ids: Vec<String>) -> Result<Report, String> {
+async fn clean(
+    state: Shared<'_>,
+    ids: Vec<String>,
+    on_event: Channel<CleanEvent>,
+) -> Result<Report, String> {
     let state = Arc::clone(&state);
     blocking(move || {
         let plan = fresh_plan(&state, ids)?;
-        let report = clean::execute(&plan, &state.ctx.home, &RealSystem);
+        let _ = on_event.send(CleanEvent::Planned {
+            rule_ids: plan.actions.iter().map(|a| a.rule_id.clone()).collect(),
+        });
+        let report = clean::execute_with(&plan, &state.ctx.home, &RealSystem, |p| {
+            let _ = on_event.send(match p {
+                Progress::Started { action } => CleanEvent::Started {
+                    rule_id: action.rule_id.clone(),
+                },
+                Progress::Finished { result } => CleanEvent::Finished {
+                    result: result.clone(),
+                },
+            });
+        });
         state
             .store
             .lock()
