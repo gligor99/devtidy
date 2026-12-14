@@ -5,6 +5,24 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Release notes on GitHub are taken
 from this file, so every release tag needs a section here.
 
+## [0.3.0] - 2026-12-14
+
+### Added
+
+- Live cleanup progress in the app: each item shows whether it is queued,
+  running, done, skipped or failed, with a progress bar and the space freed
+  so far. The finished view keeps the result for every item.
+- `devtidy_core::clean::execute_with`, which reports progress per action.
+- Ko-fi support links in the README, website, docs and About window.
+- Landing page and documentation site.
+
+### Changed
+
+- The review list scrolls instead of overflowing the window.
+- Clean buttons are disabled when the selection would free 0 B, and
+  "Select all safe" skips empty items.
+- Primary actions use the brand teal.
+
 ## [0.2.0] - 2026-10-27
 
 ### Added
@@ -34,5 +52,6 @@ from this file, so every release tag needs a section here.
 - Guarded cleanup that never leaves a rule's paths or follows symlinks,
   covered by property-based tests.
 
+[0.3.0]: https://github.com/gligor99/devtidy/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gligor99/devtidy/releases/tag/v0.2.0
 [0.1.0]: https://github.com/gligor99/devtidy/commit/e8b6e16

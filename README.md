@@ -43,7 +43,7 @@ $ devtidy scan
 Total 81.4 GB, reclaimable ~81.4 GB (30.3 GB marked safe).
 ```
 
-> **Status:** early development (v0.2.0). The CLI and a first version of the
+> **Status:** early development (v0.3.0). The CLI and a first version of the
 > desktop app work; signed builds come with v1.0. See the [roadmap](#roadmap).
 
 ## Principles

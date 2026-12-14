@@ -115,7 +115,7 @@ mockIPC((cmd, args) => {
         },
       ]
     case 'plugin:app|version':
-      return '0.2.0'
+      return '0.3.0'
     default:
       return null
   }
