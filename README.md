@@ -91,7 +91,7 @@ in Applications and choose **Open**, then **Open** again.
 
 ## Install from source
 
-CLI (requires Rust 1.88+):
+CLI (requires Rust 1.89+):
 
 ```sh
 cargo install --git https://github.com/gligor99/devtidy devtidy

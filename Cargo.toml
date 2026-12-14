@@ -8,7 +8,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gligor99/devtidy"
 authors = ["Luka Gligorijevic <lukagligorevic@gmail.com>"]
-rust-version = "1.88"
+rust-version = "1.89"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
